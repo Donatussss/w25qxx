@@ -64,6 +64,7 @@ int w25q_read_man_id(w25q_device_t *dev, uint8_t *main_id, uint8_t *dev_id);
 int w25q_read(w25q_device_t *dev, uint32_t addr, uint8_t *dst, uint32_t data_len);
 int w25q_write(w25q_device_t *dev, uint32_t addr, const uint8_t *dst, uint32_t data_len);
 int w25q_sector_erase(w25q_device_t *dev, uint32_t addr);
+int w25q_chip_erase(w25q_device_t *dev);
 
 
 #endif /* INC_W25QXX_H_ */
