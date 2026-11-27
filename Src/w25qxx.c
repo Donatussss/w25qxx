@@ -115,8 +115,8 @@ int w25q_reset(w25q_device_t *dev)
 
 int w25q_read_man_id(w25q_device_t *dev, uint8_t *man_id, uint8_t *dev_id)
 {
-	uint8_t temp[] = {W25Q_READ_MAN_ID, 0x00, 0x00, 0x00};
-	uint8_t rx[2];
+	uint8_t temp[] = {W25Q_READ_MAN_ID, 0x00, 0x00, 0x00, 0xFF, 0xFF};
+	uint8_t rx[sizeof(temp)];
 	int8_t ret;
 
 	*man_id = *dev_id = 0xFF;
@@ -125,10 +125,10 @@ int w25q_read_man_id(w25q_device_t *dev, uint8_t *man_id, uint8_t *dev_id)
 		return SPI_NOT_DEFINED;
 
 	ret = dev->spi_write_read_cb(temp, sizeof(temp), rx, sizeof(rx));
-	if (ret) return ret;
-	*man_id = rx[0];
-	*dev_id = rx[1];
 	select_device(dev, 1);
+	if (ret) return ret;
+	*man_id = rx[4];
+	*dev_id = rx[5];
 
 	return ret;
 }
