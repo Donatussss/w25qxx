@@ -71,21 +71,34 @@ static int write_enable(w25q_device_t *dev)
 	return ret;
 }
 
-static int8_t check_busy(w25q_device_t *dev)
+/*
+ * Polls the BUSY bit until it clears. Returns SPI_BUSY if the chip is still
+ * busy after timeout_ms. check_status1_bit() waits for a bit to be set, so it
+ * cannot be used here: an idle chip would cost its full 100 ms timeout.
+ */
+static int8_t wait_ready(w25q_device_t *dev, uint32_t timeout_ms)
 {
-	uint8_t retries = 0;
-	select_device(dev, 0);
-	do{
-		if (retries++ >= 10)
-		{
-			select_device(dev, 1);
+	uint8_t status1 = 0xFF;
+	uint32_t start;
+
+	if (dev->spi_get_tick_cb == NULL)
+		return SPI_NOT_DEFINED;
+	start = dev->spi_get_tick_cb();
+	for (;;)
+	{
+		if (read_status_register(dev, W25Q_READ_STATUS1, &status1) == SPI_OK &&
+			!(status1 & 0x01U))
+			return SPI_OK;
+		if (dev->spi_get_tick_cb() - start >= timeout_ms)
 			return SPI_BUSY;
-		}
 		if (dev->spi_delay_ms_cb)
 			dev->spi_delay_ms_cb(1);
-	}while (check_status1_bit(dev, 0));
-	select_device(dev, 1);
-	return SPI_OK;
+	}
+}
+
+static int8_t check_busy(w25q_device_t *dev)
+{
+	return wait_ready(dev, 10);
 }
 
 int w25q_reset(w25q_device_t *dev)
@@ -173,8 +186,9 @@ int w25q_write(w25q_device_t *dev, uint32_t addr, const uint8_t *data, uint32_t 
 		ret = dev->spi_write_cb(data, data_len);
 	select_device(dev, 1);
 
-    while (check_busy(dev))
-    	;
+	/* Page program takes at most 3 ms. */
+	if (ret == SPI_OK)
+		ret = wait_ready(dev, 50);
 
 	return ret;
 }
@@ -191,13 +205,9 @@ int w25q_sector_erase(w25q_device_t *dev, uint32_t addr)
 	select_device(dev, 0);
 	ret = dev->spi_write_cb(temp, sizeof(temp));
 	select_device(dev, 1);
-	// if (ret == SPI_OK)
-	// {
-	// 	if (dev->spi_delay_ms_cb)
-	// 		dev->spi_delay_ms_cb(100);
-	// }
-    while (check_busy(dev))
-    	;
+	/* Sector erase takes at most 400 ms. */
+	if (ret == SPI_OK)
+		ret = wait_ready(dev, 1000);
 
 	return ret;
 }
